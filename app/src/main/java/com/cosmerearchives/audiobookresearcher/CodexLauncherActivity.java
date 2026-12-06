@@ -59,6 +59,13 @@ public class CodexLauncherActivity extends Activity {
 
         Intent destination = new Intent(this, MainActivity.class);
         if (noteRequested) {
+            // Capture the position before launching another activity, so navigation
+            // or delayed service binding cannot shift the bookmark.
+            if (playback != null && playback.player != null && playback.uri != null) {
+                destination.putExtra(MainActivity.EXTRA_NOTE_BOOK_URI, playback.uri);
+                destination.putExtra(MainActivity.EXTRA_NOTE_POSITION, playback.position());
+                destination.putExtra(MainActivity.EXTRA_NOTE_RESUME, playback.pauseForNote());
+            }
             destination.setAction(MainActivity.ACTION_NOTE);
             destination.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         }

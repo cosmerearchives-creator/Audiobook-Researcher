@@ -132,6 +132,13 @@ public class MainActivity extends Activity {
 
     static final String ACTION_NOTE = "com.cosmerearchives.audiobookresearcher.DICTATE_BOOKMARK";
     static final String OPEN_TO_DICTATE = "openToDictate";
+    static final String EXTRA_NOTE_BOOK_URI = "codexNoteBookUri";
+    static final String EXTRA_NOTE_POSITION = "codexNotePosition";
+    static final String EXTRA_NOTE_RESUME = "codexNoteResume";
+    private String requestedBookUri;
+    private int requestedPosition;
+    private boolean requestedResume;
+
     private static final int PURPLE = Color.rgb(105,92,137);
     private static final int INK = Color.rgb(62,60,58);
     private static final int BG = Color.rgb(247,246,242);
@@ -205,9 +212,12 @@ public class MainActivity extends Activity {
         restoreBooks();
         restoreNotes();
         if(state==null){
-            voiceNoteRequested=ACTION_NOTE.equals(getIntent().getAction());
+            acceptNoteRequest(getIntent());
         }else{
             voiceNoteRequested=state.getBoolean("voiceNoteRequested");
+            requestedBookUri=state.getString("requestedBookUri");
+            requestedPosition=state.getInt("requestedPosition");
+            requestedResume=state.getBoolean("requestedResume");
             autoSaveDictation=state.getBoolean("autoSaveDictation");
             requestingDictationPermission=state.getBoolean("requestingDictationPermission");
             pendingBookUri=state.getString("pendingBookUri");
@@ -220,12 +230,19 @@ public class MainActivity extends Activity {
         handler.postDelayed(ticker, 1000);
     }
 
+    private void acceptNoteRequest(Intent intent) {
+        if (!ACTION_NOTE.equals(intent.getAction()) || pendingBookUri != null) return;
+        voiceNoteRequested=true;
+        requestedBookUri=intent.getStringExtra(EXTRA_NOTE_BOOK_URI);
+        requestedPosition=intent.getIntExtra(EXTRA_NOTE_POSITION, 0);
+        requestedResume=intent.getBooleanExtra(EXTRA_NOTE_RESUME, false);
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if(ACTION_NOTE.equals(intent.getAction()) && pendingBookUri==null){
-            voiceNoteRequested=true;
-            startRequestedVoiceNote();
-        }
+        setIntent(intent);
+        acceptNoteRequest(intent);
+        startRequestedVoiceNote();
     }
 
     @Override protected void onPostResume() {
@@ -249,6 +266,9 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean("voiceNoteRequested",voiceNoteRequested);
+        state.putString("requestedBookUri",requestedBookUri);
+        state.putInt("requestedPosition",requestedPosition);
+        state.putBoolean("requestedResume",requestedResume);
         state.putBoolean("autoSaveDictation",autoSaveDictation);
         state.putBoolean("requestingDictationPermission",requestingDictationPermission);
         state.putString("pendingBookUri",pendingBookUri);
@@ -261,12 +281,20 @@ public class MainActivity extends Activity {
         voiceNoteRequested=false;
         if(pendingBookUri!=null)return;
         if(playback.player==null || playback.uri==null){
+            requestedBookUri=null;
+            requestedResume=false;
             android.widget.Toast.makeText(this,"Open an audiobook before making a note.",android.widget.Toast.LENGTH_LONG).show();
             return;
         }
+        // Prefer the snapshot supplied by the launcher; it was taken before
+        // the activity transition and the audiobook was paused at that time.
+        boolean sameBook = requestedBookUri != null && requestedBookUri.equals(playback.uri);
         pendingBookUri=playback.uri;
-        pendingPosition=playback.position();
-        resumeAfterNote=playback.pauseForNote();
+        pendingPosition=sameBook ? requestedPosition : playback.position();
+        resumeAfterNote=sameBook ? requestedResume : playback.pauseForNote();
+        if (sameBook && playback.isPlaying()) playback.pause();
+        requestedBookUri=null;
+        requestedResume=false;
         autoSaveDictation=true;
         openBookmarkDictation();
     }
@@ -711,8 +739,10 @@ public class MainActivity extends Activity {
             root.addView(geminiDictation);
             root.addView(text("Requires Codex assistant overlay test in Android Accessibility.",14,false));
             space(root,10);
+            root.addView(text("Side button shortcut: In Samsung Settings > Advanced features > Side button, set Double press to open Codex. Enable the option below, then double-press during audiobook playback to start a timestamped dictated note. Android may require unlocking first.",14,false));
+            space(root,8);
             android.widget.CheckBox captureOnOpen=new android.widget.CheckBox(this);
-            captureOnOpen.setText("Start a dictated note when opening Codex during playback");
+            captureOnOpen.setText("Start dictation when opening Codex during audiobook playback (side-button shortcut)");
             captureOnOpen.setChecked(prefs.getBoolean(OPEN_TO_DICTATE,false));
             captureOnOpen.setOnCheckedChangeListener((view,checked)->
                 prefs.edit().putBoolean(OPEN_TO_DICTATE,checked).apply());

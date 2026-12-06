@@ -2,9 +2,20 @@
 
 Codex is an Android audiobook player for local audio and timestamped research notes.
 
+## Samsung side-button dictation shortcut
+
+1. Open Codex, load an audiobook, and enable **Start dictation when opening Codex during audiobook playback (side-button shortcut)** in Options.
+2. In Samsung Settings > Advanced features > Side button, enable **Double press**, select **Open app**, and choose **Codex**.
+3. While listening, double-press the side button. The launcher snapshots the current audiobook URI, playback timestamp and whether playback should resume, then pauses the audiobook before opening dictation.
+4. Speak after the cue. Codex saves the transcript as a note linked to that exact timestamp and resumes audiobook playback only if it was playing before the shortcut. Canceling dictation also restores previous playback state.
+
+Samsung configures the double-press itself; third-party apps cannot directly intercept the power key. The launcher cannot guarantee immediate microphone access from a locked screen. Test that behavior on the actual device; unlocking may be necessary.
+
+The **Make a note** Android launcher shortcut also starts the same dictation flow without requiring the optional setting, including when the book is paused.
+
 ## Dictated bookmarks
 
-1. Open an audiobook, then enable **Start a dictated note when opening Codex during playback** in Options.
+1. Open an audiobook, then enable **Start dictation when opening Codex during audiobook playback (side-button shortcut)** in Options.
 2. While parked, try **“Hey Google, open Codex”** with a book playing. Opening Codex from its icon with this setting enabled also starts a note during playback.
 3. When Android's dictation prompt is ready, speak the note. Codex saves the transcript against the book and playback position captured before dictation, then resumes a book that it paused.
 
