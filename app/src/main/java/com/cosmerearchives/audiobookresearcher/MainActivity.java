@@ -230,8 +230,20 @@ public class MainActivity extends Activity {
         handler.postDelayed(ticker, 1000);
     }
 
+    private boolean overLockScreen;
+
+    private void endLockScreenDictation() {
+        if(!overLockScreen)return;
+        overLockScreen=false;
+        LockScreenDictation.hide(this);
+    }
+
     private void acceptNoteRequest(Intent intent) {
         if (!ACTION_NOTE.equals(intent.getAction()) || pendingBookUri != null) return;
+        if (intent.getBooleanExtra(LockScreenDictation.EXTRA_OVER_LOCK, false)) {
+            overLockScreen=true;
+            LockScreenDictation.show(this);
+        }
         voiceNoteRequested=true;
         requestedBookUri=intent.getStringExtra(EXTRA_NOTE_BOOK_URI);
         requestedPosition=intent.getIntExtra(EXTRA_NOTE_POSITION, 0);
@@ -284,6 +296,7 @@ public class MainActivity extends Activity {
             requestedBookUri=null;
             requestedResume=false;
             android.widget.Toast.makeText(this,"Open an audiobook before making a note.",android.widget.Toast.LENGTH_LONG).show();
+            endLockScreenDictation();
             return;
         }
         // Prefer the snapshot supplied by the launcher; it was taken before
@@ -1105,6 +1118,8 @@ public class MainActivity extends Activity {
         resumeAfterNote=false;
         pendingBookUri=null;
         autoSaveDictation=false;
+        // Put the lock screen back over Codex once the note is saved or canceled.
+        endLockScreenDictation();
     }
     private void restoreNotes() {
         try {
@@ -1818,6 +1833,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();if(prefs!=null&&section.equals("options"))render();refreshLaunchDiagnostics();if(buttonTestTicker!=null&&section.equals("tools"))handler.post(buttonTestTicker);if(updater!=null)updater.onResume();if(prefs!=null){notes.clear();restoreNotes();}}
     @Override protected void onPause(){AssistantOverlayDiagnostics.unregisterForeground(this);canStartVoiceNote=false;if(buttonTestTicker!=null)handler.removeCallbacks(buttonTestTicker);super.onPause();saveBooks();}
     @Override protected void onStop(){
+        if(!isChangingConfigurations())endLockScreenDictation();
         if(dictation!=null){
             dictation.close();
             dictation=null;
