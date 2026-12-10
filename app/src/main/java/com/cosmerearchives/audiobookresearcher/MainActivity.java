@@ -197,6 +197,8 @@ public class MainActivity extends Activity {
 
     private static class Note {
         String bookUri, body, audioPath; int position;
+        /** Snapshot of where the note sits in the book when saved; -1 if unknown. */
+        double percent=-1; String chapter="";
         Note(String u, String b, int p) {this(u,b,p,"");}
         Note(String u, String b, int p,String a) { bookUri=u; body=b; position=p; audioPath=a; }
     }
@@ -816,7 +818,10 @@ public class MainActivity extends Activity {
             noteRow.setOrientation(LinearLayout.VERTICAL);
             noteRow.setPadding(dp(15),dp(13),dp(15),dp(13));
             noteRow.setBackground(shape(Color.WHITE,14,0xFFE0DDD8));
-            TextView timestamp=text("BOOKMARK  •  "+format(n.position),12,true);
+            String place="";
+            try{place="  •  "+ReadAlongStore.describe(this,n.bookUri,n.position).label();}
+            catch(Exception ignored){if(n.percent>=0)place="  •  "+(int)Math.floor(n.percent)+"%"+(n.chapter.isEmpty()?"":"  •  "+n.chapter);}
+            TextView timestamp=text("BOOKMARK  •  "+format(n.position)+place,12,true);
             timestamp.setTextColor(PURPLE);noteRow.addView(timestamp);
             space(noteRow,6);
             TextView body=text(n.body,15,false);noteRow.addView(body);
@@ -1018,7 +1023,7 @@ public class MainActivity extends Activity {
         recorder=null;
         if(recordingDialog!=null){recordingDialog.dismiss();recordingDialog=null;}
         if(save&&valid&&recordingFile!=null&&recordingFile.exists()&&recordingFile.length()>0){
-            notes.add(new Note(pendingBookUri,"Voice note • tap to listen",pendingPosition,recordingFile.getAbsolutePath()));
+            notes.add(tagged(new Note(pendingBookUri,"Voice note • tap to listen",pendingPosition,recordingFile.getAbsolutePath())));
             saveNotes();
             if(tts!=null)tts.speak("Note saved",TextToSpeech.QUEUE_FLUSH,null,"note-saved");
         }else if(recordingFile!=null)recordingFile.delete();
@@ -1068,7 +1073,7 @@ public class MainActivity extends Activity {
     private void finishBookmarkDictation(String transcript) {
         dictation=null;
         if(!transcript.isEmpty() && pendingBookUri!=null){
-            notes.add(new Note(pendingBookUri,transcript,pendingPosition));
+            notes.add(tagged(new Note(pendingBookUri,transcript,pendingPosition)));
             saveNotes();
             android.widget.Toast.makeText(this,"Note saved",android.widget.Toast.LENGTH_SHORT).show();
             if(tts!=null)tts.speak("Note saved",TextToSpeech.QUEUE_FLUSH,null,"note-saved");
@@ -1101,7 +1106,7 @@ public class MainActivity extends Activity {
             .setPositiveButton("Save",(d,w)->{
                 String value=input.getText().toString().trim();
                 if(!value.isEmpty()) {
-                    notes.add(new Note(pendingBookUri,value,pendingPosition));
+                    notes.add(tagged(new Note(pendingBookUri,value,pendingPosition)));
                     saveNotes();
                 }
                 resumeAfterCapture();
@@ -1121,12 +1126,22 @@ public class MainActivity extends Activity {
         // Put the lock screen back over Codex once the note is saved or canceled.
         endLockScreenDictation();
     }
+    /** Records the book percentage and chapter (from the synced ebook when there is one). */
+    private Note tagged(Note note) {
+        try {
+            ReadAlongStore.Location at=ReadAlongStore.describe(this,note.bookUri,note.position);
+            note.percent=at.percent;note.chapter=at.chapter;
+        }catch(Exception ignored){}
+        return note;
+    }
     private void restoreNotes() {
         try {
             JSONArray a=new JSONArray(prefs.getString("notes","[]"));
             for(int i=0;i<a.length();i++) {
                 JSONObject n=a.getJSONObject(i);
-                notes.add(new Note(n.getString("bookUri"),n.getString("body"),n.getInt("position"),n.optString("audioPath","")));
+                Note note=new Note(n.getString("bookUri"),n.getString("body"),n.getInt("position"),n.optString("audioPath",""));
+                note.percent=n.optDouble("percent",-1);note.chapter=n.optString("chapter","");
+                notes.add(note);
             }
         }catch(Exception ignored){}
     }
@@ -1136,6 +1151,7 @@ public class MainActivity extends Activity {
             JSONObject o=new JSONObject();
             try {
                 o.put("bookUri",n.bookUri);o.put("body",n.body);o.put("position",n.position);o.put("audioPath",n.audioPath);
+                if(n.percent>=0){o.put("percent",n.percent);o.put("chapter",n.chapter);}
             }catch(Exception ignored){}
             a.put(o);
         }

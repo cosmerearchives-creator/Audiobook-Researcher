@@ -41,6 +41,28 @@ Samsung configures the double-press itself; third-party apps cannot directly int
 
 The **Make a note** Android launcher shortcut also starts the same dictation flow without requiring the optional setting, including when the book is paused.
 
+## Read along with the ebook
+
+Tap the open-book button on the Now Playing screen (or **Read along** in its menu).
+
+1. **Import EPUB** and pick the DRM-free EPUB edition of the audiobook that's playing. For a
+   book made of several audio files (a custom book in Collections), the ebook covers all parts.
+2. **Start sync.** The first time, Codex downloads an offline English speech model
+   (Vosk small, about 40 MB). Sync then runs in the background with a notification you can stop.
+3. Codex listens to a 20-second sample every two minutes of audio, starting near where you are,
+   and matches the words to the ebook. The text scrolls with playback and the current sentence is
+   highlighted. Scroll away to browse; tap **Follow playback** to return. Long-press any sentence
+   to play from there, or use **⋮ > Jump to chapter**.
+
+**GraphicAudio and other dramatized productions:** matching is gap tolerant. Dropped
+"he said" tags, sound effects, music, misheard names and rewritten lines simply don't match, and
+Codex only trusts runs of words that line up in both the audio and the text. Positions between
+matches are interpolated, so the scroll stays close and catches up within a sentence or two.
+
+**Notes:** every note shows its percentage through the book and its chapter. With a synced
+ebook these come from the text; without one, the percentage comes from audio time and the
+chapter from the audio file title for multi-file books.
+
 ## Dictated bookmarks
 
 1. Open an audiobook, then enable **Start dictation when opening Codex during audiobook playback (side-button shortcut)** in Options.

@@ -80,15 +80,22 @@ public class NowPlayingActivity extends Activity {
         TextView menu=label("☰",31,true);menu.setContentDescription("Open navigation menu");
         top.addView(menu,new LinearLayout.LayoutParams(dp(64),dp(64)));
         menu.setOnClickListener(v->{
-            final String[] items={"Media Library","Notes","Options","Tools"};
+            final String[] items={"Read along","Media Library","Notes","Options","Tools"};
             new android.app.AlertDialog.Builder(this).setTitle("Codex")
-                .setItems(items,(dialog,which)->{
+                .setItems(items,(dialog,picked)->{
+                    if(picked==0){startActivity(new Intent(this,ReadAlongActivity.class));return;}
+                    int which=picked-1;
                     String section=which==0?"library":which==1?"notes":which==2?"options":"tools";
                     startActivity(new Intent(this,MainActivity.class).putExtra("section",section));
                     finish();
                 }).show();
         });
         View filler=new View(this);top.addView(filler,new LinearLayout.LayoutParams(0,dp(1),1));
+        ImageView readAlong=new ImageView(this);readAlong.setImageResource(R.drawable.ic_open_book);
+        readAlong.setColorFilter(Color.WHITE);readAlong.setPadding(dp(14),dp(14),dp(14),dp(14));
+        readAlong.setContentDescription("Read along in the ebook");
+        readAlong.setOnClickListener(v->startActivity(new Intent(this,ReadAlongActivity.class)));
+        top.addView(readAlong,new LinearLayout.LayoutParams(dp(64),dp(64)));
         column.addView(top);
         org.json.JSONObject customGroup=BookOrganizer.groupFor(this,playback.uri);
         String displayTitle=customGroup==null?playback.title:customGroup.optString("name",playback.title);
