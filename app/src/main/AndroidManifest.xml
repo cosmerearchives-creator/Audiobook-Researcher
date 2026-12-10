@@ -31,5 +31,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Lets Codex be chosen as the default digital assistant. Holding the
+             side button (or a headset/car voice button) then goes straight to
+             timestamped note dictation instead of opening Gemini. -->
+        <activity-alias android:name=".CodexAssistActivity"
+            android:targetActivity=".CodexLauncherActivity"
+            android:exported="true"
+            android:label="@string/assistant_label">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
     </application>
 </manifest>

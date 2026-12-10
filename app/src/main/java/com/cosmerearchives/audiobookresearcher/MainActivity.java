@@ -331,6 +331,28 @@ public class MainActivity extends Activity {
         if (stroke != 0) d.setStroke(dp(1), stroke);
         return d;
     }
+    private boolean isDefaultAssistant() {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            android.app.role.RoleManager roles=getSystemService(android.app.role.RoleManager.class);
+            return roles!=null && roles.isRoleAvailable(android.app.role.RoleManager.ROLE_ASSISTANT)
+                && roles.isRoleHeld(android.app.role.RoleManager.ROLE_ASSISTANT);
+        }
+        String assistant=android.provider.Settings.Secure.getString(getContentResolver(),"assistant");
+        return assistant!=null && assistant.startsWith(getPackageName()+"/");
+    }
+
+    private void openAssistantSettings() {
+        // The assistant role cannot be requested with a dialog, so send the user to
+        // the system picker. "Voice input" opens Digital assistant app on most phones.
+        String[] actions={android.provider.Settings.ACTION_VOICE_INPUT_SETTINGS,
+            android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
+            android.provider.Settings.ACTION_SETTINGS};
+        for (String action:actions) {
+            try { startActivity(new Intent(action)); return; }
+            catch (android.content.ActivityNotFoundException ignored) {}
+        }
+    }
+
     private TextView text(String value, int size, boolean bold) {
         TextView t = new TextView(this);
         t.setText(value); t.setTextSize(size); t.setTextColor(INK);
@@ -738,6 +760,14 @@ public class MainActivity extends Activity {
                 prefs.edit().putBoolean(AssistantOverlayDiagnostics.DICTATE_AFTER_GEMINI,checked).apply());
             root.addView(geminiDictation);
             root.addView(text("Requires Codex assistant overlay test in Android Accessibility.",14,false));
+            space(root,10);
+            root.addView(text("Recommended: make Codex your digital assistant. Then pressing and holding the side button (Samsung: Settings > Advanced features > Side button > Press and hold > Digital assistant) opens dictation directly, without Gemini or the accessibility service.",14,false));
+            space(root,6);
+            TextView assistantStatus=text(isDefaultAssistant()?"Codex is the default digital assistant.":"Codex is not the default digital assistant yet.",14,true);
+            root.addView(assistantStatus);
+            TextView chooseAssistant=button("Choose default digital assistant",true);
+            root.addView(chooseAssistant);
+            chooseAssistant.setOnClickListener(v->openAssistantSettings());
             space(root,10);
             root.addView(text("Side button shortcut: In Samsung Settings > Advanced features > Side button, set Double press to open Codex. Enable the option below, then double-press during audiobook playback to start a timestamped dictated note. Android may require unlocking first.",14,false));
             space(root,8);
@@ -1785,7 +1815,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override protected void onResume(){super.onResume();refreshLaunchDiagnostics();if(buttonTestTicker!=null&&section.equals("tools"))handler.post(buttonTestTicker);if(updater!=null)updater.onResume();if(prefs!=null){notes.clear();restoreNotes();}}
+    @Override protected void onResume(){super.onResume();if(prefs!=null&&section.equals("options"))render();refreshLaunchDiagnostics();if(buttonTestTicker!=null&&section.equals("tools"))handler.post(buttonTestTicker);if(updater!=null)updater.onResume();if(prefs!=null){notes.clear();restoreNotes();}}
     @Override protected void onPause(){AssistantOverlayDiagnostics.unregisterForeground(this);canStartVoiceNote=false;if(buttonTestTicker!=null)handler.removeCallbacks(buttonTestTicker);super.onPause();saveBooks();}
     @Override protected void onStop(){
         if(dictation!=null){

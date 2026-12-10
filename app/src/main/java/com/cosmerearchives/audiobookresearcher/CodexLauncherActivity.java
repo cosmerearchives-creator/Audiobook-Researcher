@@ -46,11 +46,20 @@ public class CodexLauncherActivity extends Activity {
         prefs.edit().putInt(LAUNCH_COUNT, count).putString(LAST_LAUNCH, report).apply();
     }
 
+    static boolean isDirectNoteRequest(Intent intent) {
+        String action = intent.getAction();
+        return MainActivity.ACTION_NOTE.equals(action)
+            || Intent.ACTION_ASSIST.equals(action)
+            || Intent.ACTION_VOICE_COMMAND.equals(action);
+    }
+
     private void openCodex(Intent intent) {
 
         PlaybackService playback = PlaybackService.instance;
-        boolean noteRequested = AssistantOverlayDiagnostics.claimForLauncher(this)
-            || MainActivity.ACTION_NOTE.equals(intent.getAction());
+        // Default-assistant launches (side-button hold, headset voice button) and the
+        // Make a note shortcut always mean "dictate now", even if the book is paused.
+        boolean noteRequested = isDirectNoteRequest(intent)
+            || AssistantOverlayDiagnostics.claimForLauncher(this);
         boolean captureOnOpen = getSharedPreferences("library", MODE_PRIVATE)
             .getBoolean(MainActivity.OPEN_TO_DICTATE, false);
         if (captureOnOpen && playback != null && playback.wasPlayingBeforeNote()) {
