@@ -20,7 +20,12 @@ accessibility service needed.
 Codex also answers the Bluetooth headset/car voice-command button (`VOICE_COMMAND`) the
 same way. Trade-off: "Hey Google" and holding the button no longer open Gemini while Codex
 is the assistant. Switch the assistant back to Google to undo. Options shows whether Codex
-currently holds the assistant role. From the lock screen Android may ask you to unlock first.
+currently holds the assistant role.
+
+From the lock screen, the assistant gesture shows only the dictation dialog over the
+keyguard (and turns the screen on). As soon as the note is saved or canceled, the lock
+screen returns; the library and notes stay behind the lock. The double-press "Open app"
+route still asks for unlock.
 
 The Gemini overlay handoff below remains available as a fallback for anyone who keeps
 Gemini as the assistant.

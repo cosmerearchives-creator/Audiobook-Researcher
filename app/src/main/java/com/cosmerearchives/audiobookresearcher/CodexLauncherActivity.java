@@ -17,6 +17,7 @@ public class CodexLauncherActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (isDirectNoteRequest(getIntent())) LockScreenDictation.show(this);
         if (state == null) {
             ComponentCaller caller = Build.VERSION.SDK_INT >= 35 ? getInitialCaller() : null;
             recordLaunch(getIntent(), caller, getReferrer());
@@ -26,6 +27,7 @@ public class CodexLauncherActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (isDirectNoteRequest(intent)) LockScreenDictation.show(this);
         ComponentCaller caller = Build.VERSION.SDK_INT >= 35 ? getCurrentCaller() : null;
         recordLaunch(intent, caller, null);
         openCodex(intent);
@@ -76,6 +78,9 @@ public class CodexLauncherActivity extends Activity {
                 destination.putExtra(MainActivity.EXTRA_NOTE_RESUME, playback.pauseForNote());
             }
             destination.setAction(MainActivity.ACTION_NOTE);
+            if (isDirectNoteRequest(intent) && LockScreenDictation.isLocked(this)) {
+                destination.putExtra(LockScreenDictation.EXTRA_OVER_LOCK, true);
+            }
             destination.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         }
         startActivity(destination);
