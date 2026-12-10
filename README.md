@@ -17,6 +17,8 @@ accessibility service needed.
 4. While listening, press and hold the side button. Codex captures the book and timestamp,
    pauses playback, plays the cue, and listens. This works even when the book is paused.
 
+Playback pauses automatically when headphones are unplugged or a Bluetooth audio device disconnects, so the book never switches to the phone speaker.
+
 Codex also answers the Bluetooth headset/car voice-command button (`VOICE_COMMAND`) the
 same way. Trade-off: "Hey Google" and holding the button no longer open Gemini while Codex
 is the assistant. Switch the assistant back to Google to undo. Options shows whether Codex

@@ -25,6 +25,37 @@ public class PlaybackService extends Service {
     private AudioManager.OnAudioFocusChangeListener focusListener;
     private boolean resumeOnFocus;
     private final Handler wrapHandler=new Handler(Looper.getMainLooper());
+    /** Pauses when audio would suddenly switch to the phone speaker (headphones unplugged, Bluetooth disconnected). */
+    private final BroadcastReceiver noisyReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context c,Intent i){
+            if(AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(i.getAction()))pauseForDisconnect("Audio output disconnected");
+        }
+    };
+    /** Backup for phones that are slow to send BECOMING_NOISY when a Bluetooth device drops. */
+    private final AudioDeviceCallback deviceCallback=new AudioDeviceCallback(){
+        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed){
+            for(AudioDeviceInfo d:removed){
+                if(d.isSink()&&isHeadsetOutput(d.getType())){pauseForDisconnect("Headphones disconnected");return;}
+            }
+        }
+    };
+    private static boolean isHeadsetOutput(int type){
+        switch(type){
+            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
+            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+            case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+            case AudioDeviceInfo.TYPE_USB_HEADSET:
+            case 26: // TYPE_BLE_HEADSET (API 31)
+            case 27: // TYPE_BLE_SPEAKER (API 31)
+                return true;
+            default:return false;
+        }
+    }
+    private void pauseForDisconnect(String why){
+        resumeOnFocus=false;
+        if(isPlaying()){logMediaButton(why);pause();}
+    }
     private void storeProgress(boolean complete){
         try{
             android.content.SharedPreferences prefs=getSharedPreferences("library",0);
@@ -117,6 +148,8 @@ public class PlaybackService extends Service {
         session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         session.setActive(true);
         wrapHandler.postDelayed(wrappingTicker,500);
+        registerReceiver(noisyReceiver,new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+        audio.registerAudioDeviceCallback(deviceCallback,wrapHandler);
     }
     @Override public IBinder onBind(Intent i){return binder;}
     @Override public int onStartCommand(Intent intent,int flags,int id){
@@ -216,5 +249,8 @@ public class PlaybackService extends Service {
         audio.abandonAudioFocus(focusListener);
         stopForeground(STOP_FOREGROUND_REMOVE);
     }
-    @Override public void onDestroy(){wrapHandler.removeCallbacks(wrappingTicker);stopPlayback();session.release();instance=null;super.onDestroy();}
+    @Override public void onDestroy(){
+        try{unregisterReceiver(noisyReceiver);}catch(IllegalArgumentException ignored){}
+        audio.unregisterAudioDeviceCallback(deviceCallback);
+        wrapHandler.removeCallbacks(wrappingTicker);stopPlayback();session.release();instance=null;super.onDestroy();}
 }
