@@ -2,7 +2,30 @@
 
 Codex is an Android audiobook player for local audio and timestamped research notes.
 
-## Samsung side-button dictation shortcut
+## Side-button dictation as the default digital assistant (recommended)
+
+Codex can be chosen as the phone's **digital assistant app**. When it is, the system's
+assist gesture opens Codex note dictation directly: no Gemini overlay detection and no
+accessibility service needed.
+
+1. In Codex, open **Options** and tap **Choose default digital assistant** (or go to
+   Settings > Apps > Choose default apps > Digital assistant app).
+2. Set **Device assistance app** to **Codex note dictation**.
+3. On Samsung, go to Settings > Advanced features > Side button and set **Press and hold**
+   to **Digital assistant**. On Pixel, enable Settings > System > Gestures > Press & hold
+   power button > Digital assistant.
+4. While listening, press and hold the side button. Codex captures the book and timestamp,
+   pauses playback, plays the cue, and listens. This works even when the book is paused.
+
+Codex also answers the Bluetooth headset/car voice-command button (`VOICE_COMMAND`) the
+same way. Trade-off: "Hey Google" and holding the button no longer open Gemini while Codex
+is the assistant. Switch the assistant back to Google to undo. Options shows whether Codex
+currently holds the assistant role. From the lock screen Android may ask you to unlock first.
+
+The Gemini overlay handoff below remains available as a fallback for anyone who keeps
+Gemini as the assistant.
+
+## Samsung side-button dictation shortcut (double press)
 
 1. Open Codex, load an audiobook, and enable **Start dictation when opening Codex during audiobook playback (side-button shortcut)** in Options.
 2. In Samsung Settings > Advanced features > Side button, enable **Double press**, select **Open app**, and choose **Codex**.
