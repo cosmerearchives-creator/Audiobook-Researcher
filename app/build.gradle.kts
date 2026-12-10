@@ -14,6 +14,8 @@ android {
         targetSdk = 35
         versionCode = (providers.gradleProperty("releaseVersionCode").orNull ?: "1").toInt()
         versionName = providers.gradleProperty("releaseVersionName").orNull ?: "0.1.0"
+        // Offline speech recognition for ebook sync ships native code; phones only.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -34,4 +36,11 @@ android {
             signingConfig = signingConfigs.getByName("production")
         }
     }
+}
+
+dependencies {
+    // Offline speech recognition used to align audiobook audio with the imported ebook.
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    testImplementation("junit:junit:4.13.2")
 }
