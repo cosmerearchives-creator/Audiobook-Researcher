@@ -85,13 +85,12 @@ Configure repository Actions secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTO
 
 The app checks GitHub's latest Release on launch and on demand and downloads an update using DownloadManager. Android may require installer permission and user confirmation; installation is not silent. Return to the app after download for installation. **Do not declare v1.0 finished until an installed signed release successfully updates to a newer signed release without manually downloading another APK.**
 
-## Driving-oriented player UI and cover artwork
+## Library layout and cover artwork
 
-The active player now appears near the top of the screen ahead of the library,
-notes, and settings. Its three playback controls use 78dp-tall hit targets,
-with a wider central play/pause control; 15-second back and 30-second forward
-remain available. Artwork and playback progress are presented in the same
-high-contrast card, retaining the muted-purple application style.
+The library is one list with a single header (Library, Collections, Notes, and a settings
+gear). The current book is highlighted, and a mini player at the bottom holds back-15 and
+play/pause; tap its cover or title for the full player. Books without an image file use the
+art embedded in the audio file, or a lettered tile.
 
 Because Android's Storage Access Framework does not grant access to sibling
 files merely from an imported audio document, tap **Find cover in audiobook
@@ -107,11 +106,9 @@ These source changes still require CI and real-device verification.
 
 ## Player-first navigation
 
-The app opens the last selected audiobook in the dedicated full-screen Now Playing
-screen (paused if it must restore the book into a new PlaybackService). The
-top-left hamburger opens **Media Library**, **Notes**, **Options**, and **Tools**.
-The Notes screen includes an Add note action.
-The library is shown when no audiobook can be restored.
+The app restores the last selected audiobook (paused). The full-screen Now Playing menu
+opens **Read along**, **Media Library**, **Notes**, **Options**, and **Tools**. The Notes
+screen includes an Add note action.
 
 ## Audiobooks folder import
 

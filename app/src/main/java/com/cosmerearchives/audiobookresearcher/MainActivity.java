@@ -384,34 +384,6 @@ public class MainActivity extends Activity {
         b.setBackground(shape(primary ? PURPLE : Color.WHITE, 14, primary ? 0 : 0xFFDCDAD6));
         return b;
     }
-    private void returnToPlayer(){
-        if(playback==null){
-            pendingOpenPlayer=true;
-            if(!bound)bindService(new Intent(this,PlaybackService.class),serviceConnection,BIND_AUTO_CREATE);
-            return;
-        }
-        if(playback.player==null){
-            if(books.isEmpty()){
-                android.widget.Toast.makeText(this,"Choose an audiobook first",android.widget.Toast.LENGTH_LONG).show();
-                return;
-            }
-            String recent=prefs.getString("lastBookUri","");
-            Book selected=books.get(0);
-            for(Book book:books)if(book.uri.equals(recent)){selected=book;break;}
-            try{
-                startService(new Intent(this,PlaybackService.class));
-                playback.open(selected.uri,selected.title,selected.position);
-                playback.pause();
-                active=selected;
-                player=playback.player;
-            }catch(Exception e){
-                new android.app.AlertDialog.Builder(this).setTitle("Cannot restore audiobook")
-                    .setMessage(e.getMessage()).setPositiveButton("OK",null).show();
-                return;
-            }
-        }
-        startActivity(new Intent(this,NowPlayingActivity.class));
-    }
     private boolean isHomeSection(){
         return "library".equals(section)||"collections".equals(section)
             ||"nowPlaying".equals(section)||"notes".equals(section);
@@ -443,7 +415,6 @@ public class MainActivity extends Activity {
     private ImageView cover(Book book, int size) {
         ImageView image=new ImageView(this);
         image.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackground(shape(0xFFE9E0EF,10,0));
         image.setClipToOutline(true);
         showCover(image,book);
@@ -451,14 +422,72 @@ public class MainActivity extends Activity {
     }
 
     private void showCover(ImageView image, Book book) {
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setImageDrawable(null);
+        image.setTag(book==null?null:book.uri);
         if(book!=null && !book.coverUri.isEmpty()){
             try{image.setImageURI(Uri.parse(book.coverUri));}catch(RuntimeException ignored){}
         }
-        if(image.getDrawable()==null){
-            image.setImageResource(android.R.drawable.ic_media_play);
-            image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        }else image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if(image.getDrawable()!=null)return;
+        image.setImageBitmap(letterTile(book==null?"":displayTitle(book.album.isEmpty()?book.title:book.album)));
+        if(book!=null)loadEmbeddedCover(image,book.uri);
+    }
+
+    private android.graphics.Bitmap letterTile(String name){
+        android.graphics.Bitmap tile=android.graphics.Bitmap.createBitmap(160,160,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas=new android.graphics.Canvas(tile);
+        canvas.drawColor(0xFFE9E0EF);
+        android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(PURPLE);paint.setTextSize(78);paint.setFakeBoldText(true);
+        paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+        String words=name.replaceFirst("(?i)^(the|a|an) ","").trim();
+        String letter=words.isEmpty()?"♪":words.substring(0,words.offsetByCodePoints(0,1)).toUpperCase(java.util.Locale.getDefault());
+        canvas.drawText(letter,80,80-(paint.ascent()+paint.descent())/2,paint);
+        return tile;
+    }
+
+    private static final android.util.LruCache<String,android.graphics.Bitmap> EMBEDDED=
+        new android.util.LruCache<String,android.graphics.Bitmap>(16*1024){
+            @Override protected int sizeOf(String key,android.graphics.Bitmap art){return art.getByteCount()/1024;}
+        };
+    private static final java.util.Set<String> NO_EMBEDDED=java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.concurrent.ExecutorService ART=java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private void loadEmbeddedCover(ImageView image,String uri){
+        android.graphics.Bitmap cached=EMBEDDED.get(uri);
+        if(cached!=null){image.setImageBitmap(cached);return;}
+        if(NO_EMBEDDED.contains(uri))return;
+        android.content.Context context=getApplicationContext();
+        ART.execute(()->{
+            android.graphics.Bitmap art=EMBEDDED.get(uri);
+            if(art==null)art=embeddedCover(context,uri);
+            if(art==null){NO_EMBEDDED.add(uri);return;}
+            EMBEDDED.put(uri,art);
+            final android.graphics.Bitmap found=art;
+            handler.post(()->{if(uri.equals(image.getTag()))image.setImageBitmap(found);});
+        });
+    }
+
+    private static android.graphics.Bitmap embeddedCover(android.content.Context context,String uri){
+        android.media.MediaMetadataRetriever retriever=new android.media.MediaMetadataRetriever();
+        try{
+            retriever.setDataSource(context,Uri.parse(uri));
+            byte[] data=retriever.getEmbeddedPicture();
+            if(data==null)return null;
+            android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+            options.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,options);
+            options.inSampleSize=1;
+            while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>640)options.inSampleSize*=2;
+            options.inJustDecodeBounds=false;
+            return android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,options);
+        }catch(Exception ignored){return null;}
+        finally{try{retriever.release();}catch(Exception ignored){}}
+    }
+
+    /** File names stand in for missing title tags; drop the extension when showing them. */
+    private static String displayTitle(String title){
+        return title.replaceFirst("(?i)\\.(mp3|m4b|m4a|aac|flac|ogg|opus|wav|wma)$","");
     }
 
     private ProgressBar progressBar(boolean onPurple) {
@@ -482,30 +511,25 @@ public class MainActivity extends Activity {
         markSize.rightMargin=dp(9);
         titleRow.addView(mark,markSize);
         titleRow.addView(text("Codex",24,true),new LinearLayout.LayoutParams(0,-2,1));
+        TextView settings=control("⚙","Settings",false,22);
+        settings.setBackground(null);
+        titleRow.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        settings.setOnClickListener(v->navigate("options"));
         header.addView(titleRow);
         space(header,9);
         LinearLayout tabs=new LinearLayout(this);
         tabs.setPadding(dp(3),dp(3),dp(3),dp(3));
         tabs.setBackground(shape(0xFFFFFCFA,15,BORDER));
-        String[] labels={"Library","Collections","Now Playing","Notes"};
-        String[] destinations={"library","collections","nowPlaying","notes"};
-        int[] icons={R.drawable.ic_open_book,R.drawable.ic_collections,R.drawable.ic_now_playing,R.drawable.ic_bookmark};
+        String[] labels={"Library","Collections","Notes"};
+        String[] destinations={"library","collections","notes"};
         for(int index=0;index<labels.length;index++){
             String destination=destinations[index];
             boolean selected=destination.equals(section);
-            TextView item=control(labels[index],labels[index],selected,12);
-            android.graphics.drawable.Drawable icon=getDrawable(icons[index]).mutate();
-            icon.setBounds(0,0,dp(14),dp(14));
-            icon.setTint(selected?Color.WHITE:INK);
-            item.setCompoundDrawables(icon,null,null,null);
-            item.setCompoundDrawablePadding(dp(3));
-            item.setPadding(dp(2),0,dp(2),0);
+            TextView item=control(labels[index],labels[index],selected,14);
+            item.setMinimumHeight(0);
             item.setSingleLine(true);
-            item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-            item.setGravity(Gravity.CENTER_VERTICAL|Gravity.CENTER_HORIZONTAL);
             if(!selected)item.setBackgroundColor(Color.TRANSPARENT);
-            float weight="nowPlaying".equals(destination)||"collections".equals(destination)?1.22f:1f;
-            tabs.addView(item,new LinearLayout.LayoutParams(0,dp(40),weight));
+            tabs.addView(item,new LinearLayout.LayoutParams(0,dp(40),1));
             item.setOnClickListener(v->{openCollection=null;navigate(destination);});
         }
         header.addView(tabs);
@@ -532,46 +556,31 @@ public class MainActivity extends Activity {
         menu.show();
     }
 
-    private LinearLayout bottomNavigation() {
-        LinearLayout nav=new LinearLayout(this);
-        nav.setPadding(dp(18),dp(6),dp(18),dp(6));
-        boolean homeSelected=isHomeSection();
-        TextView home=control("▥\nHome","Home",homeSelected,13);
-        TextView settings=control("⚙\nSettings","Settings",!homeSelected,13);
-        home.setBackground(homeSelected?shape(PURPLE,13,0):null);
-        settings.setBackground(homeSelected?null:shape(PURPLE,13,0));
-        nav.addView(home,new LinearLayout.LayoutParams(0,dp(49),1));
-        nav.addView(settings,new LinearLayout.LayoutParams(0,dp(49),1));
-        home.setOnClickListener(v->navigate("library"));
-        settings.setOnClickListener(v->navigate("options"));
-        return nav;
+    @Override public void onBackPressed() {
+        if("collections".equals(section)&&openCollection!=null){openCollection=null;render();}
+        else if(!"library".equals(section))navigate("library");
+        else super.onBackPressed();
     }
 
-    private void addNowPlaying(LinearLayout root, boolean full) {
+    private void addNowPlaying(LinearLayout root) {
         if(playback==null || playback.player==null){
-            if(full)root.addView(text("Choose an audiobook in Library to start listening.",15,false));
+            root.addView(text("Choose an audiobook in Library to start listening.",15,false));
             return;
-        }
-        if(!full){
-            root.addView(text("Now Playing",19,true));
-            space(root,8);
         }
         LinearLayout panel=card();
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        if(full){
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setGravity(Gravity.CENTER_HORIZONTAL);
-        }
-        row.addView(cover(active,full?Math.min(210,getResources().getConfiguration().screenWidthDp-64):76));
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setGravity(Gravity.CENTER_HORIZONTAL);
+        row.addView(cover(active,Math.min(210,getResources().getConfiguration().screenWidthDp-64)));
         LinearLayout copy=new LinearLayout(this);
         copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setPadding(full?0:dp(10),full?dp(12):0,0,0);
-        if(full)copy.setGravity(Gravity.CENTER_HORIZONTAL);
-        playerTitle=text("",full?23:15,true);
-        if(full)playerTitle.setGravity(Gravity.CENTER);
+        copy.setPadding(0,dp(12),0,0);
+        copy.setGravity(Gravity.CENTER_HORIZONTAL);
+        playerTitle=text("",23,true);
+        playerTitle.setGravity(Gravity.CENTER);
         copy.addView(playerTitle);
-        if(active!=null && !active.artist.isEmpty())copy.addView(text(active.artist,full?16:13,false));
+        if(active!=null && !active.artist.isEmpty())copy.addView(text(active.artist,16,false));
         LibraryEntry current=currentLibraryEntry();
         String partLabel=currentPartLabel(current);
         if(!partLabel.isEmpty())copy.addView(text(partLabel,13,false));
@@ -590,7 +599,7 @@ public class MainActivity extends Activity {
         });
         copy.addView(seek,new LinearLayout.LayoutParams(-1,dp(27)));
         copy.addView(progress);
-        row.addView(copy,full?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
+        row.addView(copy,new LinearLayout.LayoutParams(-1,-2));
         panel.addView(row);
         space(panel,8);
         LinearLayout controls=new LinearLayout(this);
@@ -617,8 +626,8 @@ public class MainActivity extends Activity {
         playButton.setOnClickListener(v->toggle());
         panel.addView(controls);
         root.addView(panel);
-        space(root,full?18:12);
-        if(full)addQueue(root);
+        space(root,18);
+        addQueue(root);
     }
 
     private View buildCompactPlayer() {
@@ -642,15 +651,19 @@ public class MainActivity extends Activity {
         compactTime.setTextColor(0xFFF1EAF7);
         copy.addView(compactTime);
         panel.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        TextView rewind=control("↶15","Back 15 seconds",true,15);
+        rewind.setBackground(null);
+        panel.addView(rewind,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        rewind.setOnClickListener(v->{seekTo(playback.position()-15000);updateLibraryPlayback();});
         compactPlay=control("▶","Play",true,21);
         compactPlay.setBackground(shape(PURPLE,24,Color.WHITE));
         panel.addView(compactPlay,new LinearLayout.LayoutParams(dp(48),dp(48)));
         compactPlay.setOnClickListener(v->toggle());
-        TextView open=control("⌃","Open full player",true,19);
-        open.setBackground(null);
-        panel.addView(open,new LinearLayout.LayoutParams(dp(44),dp(48)));
-        open.setOnClickListener(v->navigate("nowPlaying"));
         copy.setOnClickListener(v->navigate("nowPlaying"));
+        panel.getChildAt(0).setOnClickListener(v->navigate("nowPlaying"));
+        LinearLayout.LayoutParams outer=new LinearLayout.LayoutParams(-1,-2);
+        outer.setMargins(dp(8),dp(4),dp(8),dp(8));
+        panel.setLayoutParams(outer);
         return panel;
     }
 
@@ -660,7 +673,7 @@ public class MainActivity extends Activity {
         String times=format(position)+" / "+format(length);
         String title=playback.title;
         JSONObject group=BookOrganizer.groupFor(this,playback.uri);
-        if(group!=null)title=group.optString("name",title);
+        title=group!=null?group.optString("name",title):displayTitle(title);
         if(progress!=null && !tracking)progress.setText(times);
         if(playerTitle!=null)playerTitle.setText(title);
         if(compactTitle!=null)compactTitle.setText(title);
@@ -688,8 +701,8 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(20),dp(28),dp(20),dp(30)); scroll.addView(root);
         if(!isHomeSection()){
-        TextView toPlayer=button("‹  Now Playing",false);
-        root.addView(toPlayer);toPlayer.setOnClickListener(v->returnToPlayer());
+        TextView back=button("‹  Library",false);
+        root.addView(back);back.setOnClickListener(v->navigate("library"));
         space(root,15);
         TextView heading = text("Codex", 28, true); root.addView(heading);
         space(root,7);
@@ -699,7 +712,6 @@ public class MainActivity extends Activity {
         }
         if(section.equals("library")){
         root.setPadding(dp(8),dp(6),dp(8),dp(16));
-        addNowPlaying(root,false);
         LinearLayout headingRow=new LinearLayout(this);
         headingRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView libraryTitle=text("Your Audiobooks",18,true);
@@ -730,7 +742,7 @@ public class MainActivity extends Activity {
         showBookEntries(root,libraryEntries(),libraryGrid);
         }
         if(section.equals("collections"))addCollections(root);
-        if(section.equals("nowPlaying"))addNowPlaying(root,true);
+        if(section.equals("nowPlaying"))addNowPlaying(root);
         if(section.equals("options")){
         TextView manage=button("Manage audiobook library",false);
         root.addView(manage);space(root,10);
@@ -958,8 +970,7 @@ public class MainActivity extends Activity {
         });
         if(isHomeSection())screen.addView(libraryHeader());
         screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        if(isHomeSection()&&playback!=null&&playback.player!=null)screen.addView(buildCompactPlayer());
-        screen.addView(bottomNavigation());
+        if(isHomeSection()&&!"nowPlaying".equals(section)&&playback!=null&&playback.player!=null)screen.addView(buildCompactPlayer());
         setContentView(screen);
         updateLibraryPlayback();
         if(section.equals("library")&&pendingLibraryScroll>=0){
@@ -1312,7 +1323,7 @@ public class MainActivity extends Activity {
             java.util.ArrayList<Book> parts=new java.util.ArrayList<>();
             for(String uri:book.uris)
                 for(Book b:books)if(b.uri.equals(uri)&&!consumed.contains(uri)){parts.add(b);break;}
-            if(!parts.isEmpty())entries.add(new LibraryEntry(book.key,book.name,parts,null));
+            if(!parts.isEmpty())entries.add(new LibraryEntry(book.key,displayTitle(book.name),parts,null));
         }
         if(sortByTitle)entries.sort((a,b)->a.name.compareToIgnoreCase(b.name));
         else entries.sort((a,b)->Long.compare(b.lastOpened(),a.lastOpened()));
@@ -1578,30 +1589,49 @@ public class MainActivity extends Activity {
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         Book resume=resumePart(parts);
-        row.addView(cover(resume==null?parts.get(0):resume,45));
-        TextView title=text(name,15,true);
-        title.setPadding(dp(9),0,dp(4),0);
+        row.addView(cover(resume==null?parts.get(0):resume,58));
+        LibraryEntry current=currentLibraryEntry();
+        boolean playing=false;
+        if(current!=null)for(Book part:parts)if(part.uri.equals(playback.uri))playing=true;
+        if(playing)panel.setBackground(shape(0xFFF3EEF8,18,PURPLE));
+        LinearLayout copy=new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPadding(dp(12),0,dp(4),0);
+        TextView title=text(name,16,true);
         title.setMaxLines(2);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        row.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-
-        TextView play=control("▶","Play "+name,true,15);
-        android.graphics.drawable.InsetDrawable playBackground=new android.graphics.drawable.InsetDrawable(
-            shape(PURPLE,20,0),dp(5));
-        play.setBackground(playBackground);
-        row.addView(play,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        play.setEnabled(resume!=null);
-        View.OnClickListener playBook=v->{if(resume!=null)openBook(resume);};
-        title.setOnClickListener(playBook);
-        play.setOnClickListener(playBook);
+        copy.addView(title);
+        TextView detail=text(entryDetail(parts,resume),12,false);
+        detail.setTextColor(MUTED);
+        detail.setSingleLine(true);
+        detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        copy.addView(detail);
+        if(resume!=null&&!resume.completed&&resume.position>0&&resume.duration>0){
+            ProgressBar bar=progressBar(false);
+            bar.setProgress((int)(1000L*resume.position/resume.duration));
+            copy.addView(bar,new LinearLayout.LayoutParams(-1,dp(3)));
+        }
+        row.addView(copy,new LinearLayout.LayoutParams(0,-2,1));
+        row.setContentDescription("Play "+name);
+        row.setOnClickListener(v->{if(resume!=null)openBook(resume);});
 
         TextView more=control("⋮","More options for "+name,false,20);
         more.setBackground(null);
-        row.addView(more,new LinearLayout.LayoutParams(dp(38),dp(44)));
+        row.addView(more,new LinearLayout.LayoutParams(dp(40),dp(48)));
         more.setOnClickListener(v->showBookDetails(name,parts,group));
         panel.addView(row);
         root.addView(panel);
-        space(root,4);
+        space(root,6);
+    }
+
+    /** "Author  •  Part 2 of 5  •  Resume at 0:12:00" */
+    private String entryDetail(ArrayList<Book> parts,Book resume){
+        Book book=resume==null?parts.get(0):resume;
+        ArrayList<String> facts=new ArrayList<>();
+        if(!book.artist.isEmpty())facts.add(book.artist);
+        if(parts.size()>1)facts.add("Part "+(parts.indexOf(book)+1)+" of "+parts.size());
+        facts.add(playbackStatus(book));
+        return String.join("  •  ",facts);
     }
 
     private void showBookDetails(String name,ArrayList<Book> parts,JSONObject group){
