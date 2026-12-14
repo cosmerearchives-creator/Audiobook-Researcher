@@ -164,7 +164,7 @@ public class PlaybackService extends Service {
     }
     void open(String source,String name,int at)throws Exception{
         if(player!=null){player.release();player=null;}
-        uri=source;title=name;
+        uri=source;title=name.replaceFirst("(?i)\\.(mp3|m4b|m4a|aac|flac|ogg|opus|wav|wma)$","");
         getSharedPreferences("library",0).edit().putString("lastBookUri",source).apply();
         MediaPlayer next=new MediaPlayer();
         next.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());

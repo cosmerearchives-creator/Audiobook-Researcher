@@ -75,7 +75,13 @@ final class ReadAlongStore {
 
     static String key(Context c, String uri) {
         JSONObject group = BookOrganizer.groupFor(c, uri);
-        if (group != null && !group.optString("id").isEmpty()) return "group:" + group.optString("id");
+        if (group != null && !group.optString("id").isEmpty()) {
+            String key = "group:" + group.optString("id");
+            // Keep an ebook that was imported on a single file before it was recognised as a part.
+            if (group.optBoolean("auto") && !new File(dir(c, key), "text.txt").isFile()
+                    && new File(dir(c, uri), "text.txt").isFile()) return uri;
+            return key;
+        }
         return uri;
     }
 
