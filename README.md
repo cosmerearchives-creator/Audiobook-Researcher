@@ -115,7 +115,10 @@ The library is shown when no audiobook can be restored.
 
 ## Audiobooks folder import
 
-In Media Library select **Choose Audiobooks folder** using Android's system folder picker. The app keeps persistent read access to that tree and scans its subfolders for common audiobook audio formats, adds them to the library, and uses nearby cover/folder/front image files when present. **Scan Audiobooks folder** finds newly added files without replacing positions or duplicating existing document URIs. Each discovered audio file is currently an individual library entry; multi-file/part-based audiobook grouping is not yet implemented. Actual playback depends on device codec support.
+In Media Library select **Choose Audiobooks folder** using Android's system folder picker. The app keeps persistent read access to that tree and scans its subfolders for common audiobook audio formats, adds them to the library, and uses nearby cover/folder/front image files when present. **Scan Audiobooks folder** finds newly added files without replacing positions or duplicating existing document URIs. Files that share an album tag, or untagged files in one folder that differ only by a
+part number (`Elantris-01.mp3`, `Elantris-02.mp3`, `Warbreaker (Part 2).m4b`), appear as one
+book and play straight through. Use **Create Book** for anything this doesn't recognise.
+Actual playback depends on device codec support.
 
 ## Custom books and wrapping
 
@@ -134,7 +137,6 @@ saves part progress, and updates the player title/cover between parts.
 
 Known limits: custom books currently select scanned audio files rather than
 folder containers; selecting all files from several folders achieves a similar
-group. Timed regions use seconds rather than a visual waveform editor. Metadata
-album groups stay collapsed by default but do not auto-advance unless manually
-assembled into a custom book. A successful CI build and on-device playback
+group. Timed regions use seconds rather than a visual waveform editor. Automatically
+recognised books stay collapsed by default and auto-advance like custom books. A successful CI build and on-device playback
 validation have not yet been confirmed.

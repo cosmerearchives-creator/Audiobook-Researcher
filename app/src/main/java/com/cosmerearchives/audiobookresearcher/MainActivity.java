@@ -1308,22 +1308,11 @@ public class MainActivity extends Activity {
             String name=group.optString("name","Custom Book");
             entries.add(new LibraryEntry("custom:"+group.optString("id",Integer.toString(g)),name,parts,group));
         }
-        java.util.LinkedHashMap<String,java.util.ArrayList<Book>> metadata=new java.util.LinkedHashMap<>();
-        for(Book book:books){
-            if(consumed.contains(book.uri))continue;
-            String key=book.album.isEmpty()?"single:"+book.uri:"album:"+book.album+"|"+book.artist;
-            if(!metadata.containsKey(key))metadata.put(key,new java.util.ArrayList<>());
-            metadata.get(key).add(book);
-        }
-        for(java.util.Map.Entry<String,java.util.ArrayList<Book>> entry:metadata.entrySet()){
-            java.util.ArrayList<Book> parts=entry.getValue();
-            java.util.Collections.sort(parts,(a,b)->{
-                try{return Integer.compare(Integer.parseInt(a.track.replaceAll("[^0-9].*","")),Integer.parseInt(b.track.replaceAll("[^0-9].*","")));}
-                catch(Exception e){return a.title.compareToIgnoreCase(b.title);}
-            });
-            Book first=parts.get(0);
-            String name=first.album.isEmpty()?first.title:first.album;
-            entries.add(new LibraryEntry(entry.getKey(),name,parts,null));
+        for(PartGrouping.Group book:BookOrganizer.automatic(this)){
+            java.util.ArrayList<Book> parts=new java.util.ArrayList<>();
+            for(String uri:book.uris)
+                for(Book b:books)if(b.uri.equals(uri)&&!consumed.contains(uri)){parts.add(b);break;}
+            if(!parts.isEmpty())entries.add(new LibraryEntry(book.key,book.name,parts,null));
         }
         if(sortByTitle)entries.sort((a,b)->a.name.compareToIgnoreCase(b.name));
         else entries.sort((a,b)->Long.compare(b.lastOpened(),a.lastOpened()));
@@ -1457,10 +1446,16 @@ public class MainActivity extends Activity {
     private ArrayList<LibraryEntry> collectionBooks(ArrayList<LibraryEntry> entries,JSONArray members){
         ArrayList<LibraryEntry> matching=new ArrayList<>();
         for(LibraryEntry entry:entries){
-            if(members!=null && BookOrganizer.indexOf(members,entry.key)>=0)matching.add(entry);
+            if(members!=null && isMember(members,entry))matching.add(entry);
             if(members==null && entry.parts.stream().noneMatch(b->b.started||b.completed||b.position>0))matching.add(entry);
         }
         return matching;
+    }
+
+    private static boolean isMember(JSONArray members,LibraryEntry entry){
+        if(BookOrganizer.indexOf(members,entry.key)>=0)return true;
+        for(Book part:entry.parts)if(BookOrganizer.indexOf(members,"single:"+part.uri)>=0)return true;
+        return false;
     }
 
     private void addCollections(LinearLayout root){
@@ -1519,7 +1514,7 @@ public class MainActivity extends Activity {
         for(LibraryEntry entry:entries){
             android.widget.CheckBox check=new android.widget.CheckBox(this);
             check.setText(entry.name);
-            check.setChecked(BookOrganizer.indexOf(members,entry.key)>=0);
+            check.setChecked(isMember(members,entry));
             fields.addView(check);
             selected.add(check);
         }

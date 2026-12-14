@@ -13,11 +13,40 @@ final class BookOrganizer {
         catch(Exception e){return new JSONArray();}
     }
     static void save(Context c,JSONArray groups){c.getSharedPreferences(PREFS,0).edit().putString(KEY,groups.toString()).apply();}
+    /** Books recognised from tags and file names; files already in a custom book are left out. */
+    static List<PartGrouping.Group> automatic(Context c){
+        HashSet<String> custom=new HashSet<>();
+        JSONArray groups=groups(c);
+        for(int i=0;i<groups.length();i++){
+            JSONObject group=groups.optJSONObject(i);
+            JSONArray parts=group==null?null:group.optJSONArray("parts");
+            for(int p=0;parts!=null&&p<parts.length();p++)custom.add(parts.optString(p));
+        }
+        List<PartGrouping.Item> items=new ArrayList<>();
+        try{
+            JSONArray books=new JSONArray(c.getSharedPreferences(PREFS,0).getString("books","[]"));
+            for(int i=0;i<books.length();i++){
+                JSONObject b=books.optJSONObject(i);
+                if(b==null||custom.contains(b.optString("uri")))continue;
+                items.add(new PartGrouping.Item(b.optString("uri"),b.optString("title"),b.optString("folderUri"),
+                    b.optString("album"),b.optString("artist"),b.optString("track")));
+            }
+        }catch(JSONException ignored){}
+        return PartGrouping.group(items);
+    }
+    /** The custom or recognised multi-part book holding this file, or null for a lone file. */
     static JSONObject groupFor(Context c,String uri){
         JSONArray groups=groups(c);
         for(int i=0;i<groups.length();i++){
             JSONObject group=groups.optJSONObject(i);
             if(group!=null&&indexOf(group.optJSONArray("parts"),uri)>=0)return group;
+        }
+        for(PartGrouping.Group book:automatic(c)){
+            if(book.uris.size()<2||!book.uris.contains(uri))continue;
+            try{
+                return new JSONObject().put("id",book.key).put("name",book.name)
+                    .put("parts",new JSONArray(book.uris)).put("auto",true);
+            }catch(JSONException ignored){return null;}
         }
         return null;
     }
